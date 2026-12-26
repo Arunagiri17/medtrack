@@ -1,0 +1,169 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans/wdth.css";
+
+/* Green, amber and red only ever mean device status. Everything else is cobalt or ink. */
+@utility light-tokens {
+  --page: #f2f4f9;
+  --surface: #ffffff;
+  --sunken: #e9edf5;
+  --line: #d9dfeb;
+  --control: #7d88a3;
+  --ink: #101a38;
+  --muted: #55617d;
+  --brand: #1d49d6;
+  --brand-strong: #1538ab;
+  --brand-soft: #e6ecff;
+  --on-brand: #ffffff;
+  --good: #0a7a3d;
+  --good-soft: #dcf5e6;
+  --warn: #8a5300;
+  --warn-soft: #ffefcc;
+  --bad: #b8212b;
+  --bad-soft: #ffe3e3;
+  --shadow: 0 1px 2px rgb(16 26 56 / 0.05), 0 8px 24px -12px rgb(16 26 56 / 0.14);
+}
+:root { color-scheme: light dark; @apply light-tokens; }
+@utility dark-tokens {
+  --page: #0b1022;
+  --surface: #141b33;
+  --sunken: #1d2643;
+  --line: #2a3557;
+  --control: #7583a8;
+  --ink: #edf1fc;
+  --muted: #a3aecb;
+  --brand: #8fabff;
+  --brand-strong: #b3c6ff;
+  --brand-soft: #20305f;
+  --good: #5fd894;
+  --good-soft: #12372a;
+  --warn: #f7bd55;
+  --warn-soft: #3d2f12;
+  --bad: #ff9191;
+  --bad-soft: #471d2b;
+  --shadow: none;
+  --on-brand: #0f1b45;
+}
+@media (prefers-color-scheme: dark) { :root { @apply dark-tokens; } }
+.theme-light { @apply light-tokens; color-scheme: light; }
+.theme-dark { @apply dark-tokens; color-scheme: dark; }
+/* A section that stays navy in both modes */
+.night {
+  @apply dark-tokens;
+  color-scheme: dark;
+  --page: #0f1b45;
+  --surface: #18265c;
+  --sunken: #101d4c;
+  --line: #33447f;
+  --muted: #c3cdf0;
+}
+
+@theme inline {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  /* The navigation and landing panel stay dark in both modes. */
+  --color-night: #0f1b45;
+  --color-night-soft: #1d2c63;
+}
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@layer base {
+  @media (prefers-reduced-motion: no-preference) { html:has(#see-it-work) { scroll-behavior: smooth; } }
+  html:has(#see-it-work) { scroll-padding-top: 4.5rem; } /* The fixed header */
+  body { @apply bg-page text-ink antialiased; }
+  h1 { @apply text-3xl font-semibold tracking-[-0.015em] text-balance; }
+  h2 { @apply text-lg font-semibold; }
+  button { @apply cursor-pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
+}
+
+@layer components {
+  [aria-label="Introduction"] { --glow-x: 50%; --glow-y: 72%; @media (width >= 64rem) { --glow-x: 74%; --glow-y: 50%; } }
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm
+      font-semibold text-(--on-brand) transition hover:bg-brand-strong active:scale-[.98]
+      disabled:cursor-wait disabled:opacity-60;
+  }
+  .button-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface
+      px-4 text-sm font-semibold transition hover:border-control hover:bg-sunken active:scale-[.98]
+      disabled:cursor-wait disabled:opacity-60;
+  }
+  .input {
+    @apply min-h-11 w-full rounded-xl border border-control bg-surface px-3.5 py-2.5 text-base font-normal
+      placeholder:text-muted focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand sm:text-sm;
+  }
+  .card { @apply rounded-2xl border border-line bg-surface; box-shadow: var(--shadow); }
+  .link { @apply inline-flex min-h-11 items-center gap-1 font-semibold text-brand underline-offset-4 hover:underline; }
+  .chip {
+    @apply inline-flex min-h-11 shrink-0 items-center rounded-full border border-line bg-surface px-4 text-sm
+      font-medium transition hover:border-control aria-pressed:border-transparent aria-pressed:bg-ink
+      aria-pressed:text-page;
+  }
+  .skeleton { @apply animate-pulse rounded-lg bg-sunken; }
+  .chips { @apply -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0; scrollbar-width: none; }
+  .count { @apply rounded-full bg-sunken px-3 py-1 text-sm font-semibold whitespace-nowrap text-muted; }
+}
+
+dialog {
+  @apply m-auto wrap-anywhere whitespace-normal w-[min(32rem,calc(100vw-2rem))] rounded-3xl border border-line bg-surface p-6 text-ink;
+  box-shadow: 0 30px 80px -20px rgb(5 10 30 / 0.5);
+}
+dialog::backdrop { background: rgb(8 13 32 / 0.55); backdrop-filter: blur(3px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .rise { animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .tag { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .answer { animation: answer 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .beam { animation: beam 1.5s cubic-bezier(0.45, 0, 0.55, 1) both; }
+  .stamp { animation: stamp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .arrive { animation: arrive 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: 0.35s; }
+  .typed { animation: typed 1.2s steps(20) 0.8s backwards; }
+  .fly { animation: fly 0.7s ease-in-out; }
+  .fly-back { animation: fly 0.7s ease-in-out reverse; }
+  .courier { animation: courier 1.5s ease-in-out 3 backwards; }
+  /* These wait until <Seen> scrolls into view. */
+  .seen-pop { animation: pop-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 90ms) backwards; }
+  .seen-print { animation: print 1.8s steps(9) 0.2s backwards; }
+  .seen-grow { animation: grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 150ms) backwards; }
+  .seen-write { animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 300ms) backwards; }
+  [data-seen="false"] [class*="seen-"] { animation-play-state: paused; }
+  .invite { animation: invite 1.4s ease-out 1s 3; }
+  /* Tied to the scrollbar. Browsers without support show the finished layout. */
+  @supports (animation-timeline: view()) {
+    .focus-in { animation: focus-in linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  }
+  @keyframes answer { from { transform: translateY(0.6em); } }
+  @keyframes beam { from { transform: translateY(8px); } 50% { transform: translateY(360px); } to { transform: translateY(8px); } }
+  @keyframes focus-in { from { transform: scale(1.35); } }
+  @keyframes stamp { from { opacity: 0; transform: scale(1.7); } }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-1.5rem); } }
+  @keyframes typed { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes fly { from { opacity: 1; transform: translate(-2rem, 5rem); } 80% { opacity: 1; } to { opacity: 0; transform: translate(3.5rem, -5rem); } }
+  @keyframes courier { from { opacity: 1; transform: translateX(0); } 85% { opacity: 1; } to { opacity: 0; transform: translateX(calc(100% - 0.75rem)); } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(0.7); } }
+  @keyframes print { from { transform: translateY(-100%); } }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @keyframes invite { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(1.08, 1.4); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+@media print { :root { color-scheme: light; } body { background: white; } }

@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: API lint and tests
+    runs-on: ubuntu-latest
+    services:
+      postgres: &postgres
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: medtrack
+          POSTGRES_PASSWORD: medtrack
+          POSTGRES_DB: medtrack_test
+        ports: ["5433:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  frontend:
+    name: Web lint, types and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build # Also checks types
+
+  security:
+    name: Secrets, dependencies and Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Gitleaks
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" -e GIT_CONFIG_COUNT=1
+          -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
+          ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact --no-banner
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - name: Terraform
+        working-directory: infra
+        run: |
+          terraform fmt -check -recursive
+          for folder in . bootstrap; do
+            terraform -chdir=$folder init -backend=false -input=false
+            terraform -chdir=$folder validate
+          done
+
+  sonar:
+    name: SonarQube Cloud
+    # Runs once SONAR_ORGANIZATION is set. Pull requests from forks have no access to the token.
+    if: vars.SONAR_ORGANIZATION != '' && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    services:
+      postgres: *postgres
+    env:
+      DATABASE_URL: postgresql://medtrack:medtrack@localhost:5433/medtrack_test
+      JWT_SECRET: ci-only-value-that-is-long-enough-123
+      COOKIE_SECURE: "false"
+      DEMO_MODE: "true"
+      NEXT_PUBLIC_API_URL: http://localhost:3100/api
+      NEXT_PUBLIC_SITE_URL: http://localhost:3100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start API
+        working-directory: backend
+        run: |
+          pip install -r requirements-dev.txt
+          alembic upgrade head
+          python -m app.seed
+          uvicorn app.main:create_app --factory --port 8000 &
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/health
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

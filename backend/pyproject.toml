@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S608"]  # The only built SQL uses our own table names
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+"app/seed.py" = ["S105"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

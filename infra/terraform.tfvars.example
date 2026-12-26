@@ -1,0 +1,3 @@
+# New repositories include numeric IDs here. See docs/DEPLOYMENT.md, step 3.
+github_subject_prefix = "repo:Arunagiri17@OWNER_ID/medtrack@REPO_ID"
+alert_email           = "you@example.com"
